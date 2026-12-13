@@ -3,13 +3,21 @@ services:
     image: mongo:8.0
     container_name: booknest-db
     restart: unless-stopped
+    command: ["--replSet", "rs0", "--bind_ip_all"]
     volumes:
       - mongodb_data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      test: >
+        mongosh --quiet --eval "
+        try {
+          rs.status().ok
+        } catch (e) {
+          rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] }).ok
+        }"
       interval: 5s
-      timeout: 3s
+      timeout: 10s
       retries: 10
+      start_period: 5s
 
   api:
     build: .
@@ -18,14 +26,14 @@ services:
     ports:
       - "3000:3000"
     environment:
-      MONGODB_URI: mongodb://mongodb:27017/booknest
+      MONGODB_URI: mongodb://mongodb:27017/booknest?replicaSet=rs0
       PORT: 3000
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN}
       NODE_ENV: development
     depends_on:
-       mongodb:
-         condition: service_healthy
-   
+      mongodb:
+        condition: service_healthy
+
 volumes:
   mongodb_data:
