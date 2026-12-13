@@ -626,6 +626,64 @@ paths:
                 message: Order not found
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /api/orders/{id}/status:
+    patch:
+      tags: [Orders]
+      summary: Update an order's status
+      description: Requires a valid bearer token and the admin role. Customers are forbidden from updating order status.
+      operationId: updateOrderStatus
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderStatusUpdateRequest'
+      responses:
+        '200':
+          description: Order status updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Order does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: error
+                code: ORDER_NOT_FOUND
+                message: Order not found
+        '409':
+          description: The requested status transition conflicts with the current order status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                statusConflict:
+                  value:
+                    status: error
+                    code: ORDER_STATUS_CONFLICT
+                    message: Order cannot be shipped from its current status
+                cancellationConflict:
+                  value:
+                    status: error
+                    code: ORDER_CANCELLATION_CONFLICT
+                    message: Order cancellation could not be completed
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /api/payments:
     post:
       tags: [Payments]
@@ -1302,6 +1360,14 @@ components:
           properties:
             order:
               $ref: '#/components/schemas/Order'
+    OrderStatusUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [shipped, cancelled]
     OrderListResponse:
       type: object
       required: [status, data]
