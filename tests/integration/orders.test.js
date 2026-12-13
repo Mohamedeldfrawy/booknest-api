@@ -24,12 +24,18 @@ const secondCustomer = {
   email: "order.second@example.com",
   password: "CustomerPassword123",
 };
+const admin = {
+  name: "Order Admin",
+  email: "order.admin@example.com",
+  password: "AdminPassword123",
+};
 
 let server;
 let baseUrl;
 let customerId;
 let customerToken;
 let secondCustomerToken;
+let adminToken;
 
 const request = async (path, options = {}) => {
   const response = await fetch(`${baseUrl}${path}`, options);
@@ -107,9 +113,15 @@ beforeEach(async () => {
     password: await bcrypt.hash(secondCustomer.password, 4),
     role: "customer",
   });
+  await User.create({
+    ...admin,
+    password: await bcrypt.hash(admin.password, 4),
+    role: "admin",
+  });
   customerId = createdCustomer._id;
   customerToken = await login(customer);
   secondCustomerToken = await login(secondCustomer);
+  adminToken = await login(admin);
 });
 
 after(async () => {
@@ -227,4 +239,110 @@ test("internal cancellation restores stock exactly once", async () => {
   assert.equal(repeated.status, "cancelled");
   assert.equal(storedBook.stock, 3);
   assert.equal(storedOrder.status, "cancelled");
+});
+
+test("admin can ship a paid order", async () => {
+  const book = await createBook({ stock: 3 });
+  await createCart(book._id, 1);
+  const checkout = await request("/api/orders", {
+    method: "POST",
+    headers: bearer(customerToken),
+  });
+  const orderId = checkout.body.data.order.id;
+  await Order.updateOne({ _id: orderId }, { $set: { status: "paid" } });
+
+  const result = await jsonRequest(
+    `/api/orders/${orderId}/status`,
+    { status: "shipped" },
+    { method: "PATCH", headers: bearer(adminToken) },
+  );
+  const storedOrder = await Order.findById(orderId);
+
+  assert.equal(result.response.status, 200);
+  assert.equal(result.body.status, "success");
+  assert.equal(result.body.data.order.status, "shipped");
+  assert.equal(storedOrder.status, "shipped");
+});
+
+test("admin cancellation restores stock through the status endpoint", async () => {
+  const book = await createBook({ stock: 3 });
+  await createCart(book._id, 2);
+  const checkout = await request("/api/orders", {
+    method: "POST",
+    headers: bearer(customerToken),
+  });
+  const orderId = checkout.body.data.order.id;
+
+  const result = await jsonRequest(
+    `/api/orders/${orderId}/status`,
+    { status: "cancelled" },
+    { method: "PATCH", headers: bearer(adminToken) },
+  );
+  const storedBook = await Book.findById(book._id);
+  const storedOrder = await Order.findById(orderId);
+
+  assert.equal(result.response.status, 200);
+  assert.equal(result.body.data.order.status, "cancelled");
+  assert.equal(storedBook.stock, 3);
+  assert.equal(storedOrder.status, "cancelled");
+});
+
+test("shipping a pending order returns a conflict", async () => {
+  const book = await createBook({ stock: 3 });
+  await createCart(book._id, 1);
+  const checkout = await request("/api/orders", {
+    method: "POST",
+    headers: bearer(customerToken),
+  });
+  const orderId = checkout.body.data.order.id;
+
+  const result = await jsonRequest(
+    `/api/orders/${orderId}/status`,
+    { status: "shipped" },
+    { method: "PATCH", headers: bearer(adminToken) },
+  );
+
+  assert.equal(result.response.status, 409);
+});
+
+test("customers cannot update order status", async () => {
+  const book = await createBook({ stock: 3 });
+  await createCart(book._id, 1);
+  const checkout = await request("/api/orders", {
+    method: "POST",
+    headers: bearer(customerToken),
+  });
+  const orderId = checkout.body.data.order.id;
+
+  const result = await jsonRequest(
+    `/api/orders/${orderId}/status`,
+    { status: "shipped" },
+    { method: "PATCH", headers: bearer(customerToken) },
+  );
+
+  assert.equal(result.response.status, 403);
+});
+
+test("admin cannot cancel a shipped order", async () => {
+  const book = await createBook({ stock: 3 });
+  await createCart(book._id, 1);
+  const checkout = await request("/api/orders", {
+    method: "POST",
+    headers: bearer(customerToken),
+  });
+  const orderId = checkout.body.data.order.id;
+  await Order.updateOne({ _id: orderId }, { $set: { status: "paid" } });
+  await Order.updateOne({ _id: orderId }, { $set: { status: "shipped" } });
+
+  const result = await jsonRequest(
+    `/api/orders/${orderId}/status`,
+    { status: "cancelled" },
+    { method: "PATCH", headers: bearer(adminToken) },
+  );
+  const storedBook = await Book.findById(book._id);
+  const storedOrder = await Order.findById(orderId);
+
+  assert.equal(result.response.status, 409);
+  assert.equal(storedBook.stock, 2);
+  assert.equal(storedOrder.status, "shipped");
 });

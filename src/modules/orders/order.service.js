@@ -18,6 +18,7 @@ import {
   findByUserId,
   markCancelledForStockRestoration,
   markPaidIfPending,
+  markShippedIfPaid,
 } from "./order.repository.js";
 
 const checkoutError = (message, code) => new AppError(message, 409, code);
@@ -163,6 +164,34 @@ const cancelOrder = (id) =>
     return cancelledOrder;
   });
 
+const updateOrderStatus = async (id, status) => {
+  if (status === "cancelled") {
+    return cancelOrder(id);
+  }
+
+  const shippedOrder = await markShippedIfPaid(id);
+
+  if (shippedOrder) {
+    return shippedOrder;
+  }
+
+  const order = await findById(id);
+
+  if (!order) {
+    throw orderNotFoundError();
+  }
+
+  if (order.status === "shipped") {
+    return order;
+  }
+
+  throw new AppError(
+    "Order cannot be shipped from its current status",
+    409,
+    ERROR_CODES.ORDER_STATUS_CONFLICT,
+  );
+};
+
 const markOrderPaid = async (id, userId) => {
   await getOrderForPayment(id, userId);
 
@@ -204,4 +233,5 @@ export {
   getOrderForPayment,
   listOrders,
   markOrderPaid,
+  updateOrderStatus,
 };
