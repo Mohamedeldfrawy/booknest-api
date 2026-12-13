@@ -16,4 +16,8 @@ const orderIdSchema = Joi.object({
     .required(),
 });
 
-export { orderIdSchema };
+const orderStatusSchema = Joi.object({
+  status: Joi.string().valid("shipped", "cancelled").required(),
+});
+
+export { orderIdSchema, orderStatusSchema };

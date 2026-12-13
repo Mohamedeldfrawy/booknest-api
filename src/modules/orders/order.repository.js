@@ -24,7 +24,7 @@ const markCancelledForStockRestoration = (id, session) =>
   Order.findOneAndUpdate(
     {
       _id: id,
-      status: { $ne: "cancelled" },
+      status: { $in: ["pending", "paid"] },
       stockRestoredAt: null,
     },
     {
@@ -51,6 +51,20 @@ const markPaidIfPending = (id, userId) =>
     { new: true },
   );
 
+const markShippedIfPaid = (id) =>
+  Order.findOneAndUpdate(
+    {
+      _id: id,
+      status: "paid",
+    },
+    {
+      $set: {
+        status: "shipped",
+      },
+    },
+    { new: true },
+  );
+
 export {
   create,
   findAll,
@@ -59,4 +73,5 @@ export {
   findByUserId,
   markPaidIfPending,
   markCancelledForStockRestoration,
+  markShippedIfPaid,
 };
