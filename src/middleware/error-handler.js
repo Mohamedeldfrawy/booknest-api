@@ -16,6 +16,17 @@ const errorHandler = (error, req, res, next) => {
     });
   }
 
+ ;
+  if(error instanceof SyntaxError && error.status === 400 && 'body' in error) {
+    
+    return res.status(400).json({
+      status: "error",
+      code: ERROR_CODES.INVALID_JSON_PAYLOAD,
+      message: "Invalid JSON payload",
+      
+    });
+    
+  }
   if (!isProduction) {
     console.error(error);
   } else {
