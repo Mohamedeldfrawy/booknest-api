@@ -22,6 +22,11 @@ const orderItemSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 0,
+      // Stored as integer cents.
+      validate: {
+        validator: Number.isSafeInteger,
+        message: "Price must be a safe integer in cents",
+      },
     },
     quantity: {
       type: Number,
@@ -36,6 +41,11 @@ const orderItemSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 0,
+      // Stored as integer cents.
+      validate: {
+        validator: Number.isSafeInteger,
+        message: "Subtotal must be a safe integer in cents",
+      },
     },
   },
   { _id: false },
@@ -60,6 +70,11 @@ const orderSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 0,
+      // Stored as integer cents.
+      validate: {
+        validator: Number.isSafeInteger,
+        message: "Total price must be a safe integer in cents",
+      },
     },
     status: {
       type: String,

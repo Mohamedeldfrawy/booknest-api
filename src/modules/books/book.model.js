@@ -21,7 +21,12 @@ const bookSchema = new mongoose.Schema(
     price: {
       type: Number,
       required: true,
-      min: 0.01,
+      min: 1,
+      // Stored as integer cents.
+      validate: {
+        validator: Number.isSafeInteger,
+        message: "Price must be a safe integer in cents",
+      },
     },
     category: {
       type: String,

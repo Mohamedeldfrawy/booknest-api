@@ -25,7 +25,7 @@ const firstBook = {
   title: "Clean Code",
   author: "Robert Martin",
   description: "Software craftsmanship",
-  price: 100,
+  price: 10000,
   category: "programming",
   stock: 5,
 };
@@ -33,7 +33,7 @@ const secondBook = {
   title: "A Brief History",
   author: "Jane Historian",
   description: "A history book",
-  price: 200,
+  price: 20000,
   category: "history",
   stock: 0,
 };
@@ -119,7 +119,7 @@ test("admin can create and update a book", async () => {
   const bookId = created.body.data.book.id;
   const updated = await jsonRequest(
     `/api/books/${bookId}`,
-    { price: 120, stock: 8 },
+    { price: 12000, stock: 8 },
     {
       method: "PATCH",
       headers: bearer(adminToken),
@@ -129,7 +129,7 @@ test("admin can create and update a book", async () => {
   assert.equal(created.response.status, 201);
   assert.equal(created.body.data.book.title, firstBook.title);
   assert.equal(updated.response.status, 200);
-  assert.equal(updated.body.data.book.price, 120);
+  assert.equal(updated.body.data.book.price, 12000);
   assert.equal(updated.body.data.book.stock, 8);
 });
 
@@ -167,7 +167,7 @@ test("public browsing supports search, filtering, sorting, and pagination", asyn
   });
 
   const result = await request(
-    "/api/books?search=clean&category=programming&minPrice=100&maxPrice=100&sort=price_asc&page=1&limit=1",
+    "/api/books?search=clean&category=programming&minPrice=10000&maxPrice=10000&sort=price_asc&page=1&limit=1",
   );
 
   assert.equal(result.response.status, 200);
@@ -226,4 +226,30 @@ test("invalid book data and invalid IDs are rejected", async () => {
 
   assert.equal(invalidBook.response.status, 400);
   assert.equal(invalidId.response.status, 400);
+});
+
+test("book create and update reject decimal prices", async () => {
+  const invalidCreate = await jsonRequest(
+    "/api/books",
+    { ...firstBook, price: 19.99 },
+    {
+      method: "POST",
+      headers: bearer(adminToken),
+    },
+  );
+  const created = await jsonRequest("/api/books", firstBook, {
+    method: "POST",
+    headers: bearer(adminToken),
+  });
+  const invalidUpdate = await jsonRequest(
+    `/api/books/${created.body.data.book.id}`,
+    { price: 0.5 },
+    {
+      method: "PATCH",
+      headers: bearer(adminToken),
+    },
+  );
+
+  assert.equal(invalidCreate.response.status, 400);
+  assert.equal(invalidUpdate.response.status, 400);
 });

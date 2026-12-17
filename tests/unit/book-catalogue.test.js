@@ -17,7 +17,7 @@ const bookInput = {
   title: "Clean Code",
   author: "Robert Martin",
   description: "A software craftsmanship book",
-  price: 30,
+  price: 3000,
   category: "programming",
   stock: 5,
 };
@@ -33,6 +33,13 @@ test("book schema uses the shared categories and duplicate index", () => {
       { unique: true },
     ],
   ]);
+});
+
+test("book model rejects prices outside safe integer cents", async () => {
+  await assert.rejects(
+    new Book({ price: Number.MAX_SAFE_INTEGER + 1 }).validate(),
+    (error) => Boolean(error.errors.price),
+  );
 });
 
 test("book validation normalizes input and rejects invalid values", () => {
@@ -52,6 +59,11 @@ test("book validation normalizes input and rejects invalid values", () => {
   assert.equal(valid.value.title, "Clean Code");
   assert.equal(valid.value.category, "programming");
   assert.ok(invalid.error);
+});
+
+test("book create and update validation reject decimal prices", () => {
+  assert.ok(createBookSchema.validate({ ...bookInput, price: 19.99 }).error);
+  assert.ok(updateBookSchema.validate({ price: 0.5 }).error);
 });
 
 test("book validation rejects empty updates, protected fields, and invalid IDs", () => {
@@ -125,9 +137,9 @@ test("book update checks conflicts and updates only the active book", async () =
   }));
 
   try {
-    const result = await updateBook(currentBook._id, { price: 35 });
+    const result = await updateBook(currentBook._id, { price: 3500 });
 
-    assert.equal(result.price, 35);
+    assert.equal(result.price, 3500);
     assert.equal(result.normalizedTitle, "clean code");
     assert.equal(findOneAndUpdate.mock.calls.length, 1);
   } finally {

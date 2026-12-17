@@ -13,7 +13,7 @@ const createBook = (overrides = {}) => ({
   title: "Clean Code",
   author: "Robert Martin",
   description: "Software craftsmanship",
-  price: 30,
+  price: 3000,
   category: "programming",
   stock: 0,
   isDeleted: false,
@@ -25,16 +25,16 @@ test("browse validation applies defaults and normalizes filters", () => {
   const { error, value } = browseBooksQuerySchema.validate({
     search: " clean ",
     category: " PROGRAMMING ",
-    minPrice: "100",
-    maxPrice: "300",
+    minPrice: "10000",
+    maxPrice: "30000",
   });
 
   assert.equal(error, undefined);
   assert.deepEqual(value, {
     search: "clean",
     category: "programming",
-    minPrice: 100,
-    maxPrice: 300,
+    minPrice: 10000,
+    maxPrice: 30000,
     page: 1,
     limit: 10,
   });
@@ -65,8 +65,8 @@ test("browse service returns filtered pagination metadata and empty pages succes
   const query = {
     search: "clean",
     category: "programming",
-    minPrice: 100,
-    maxPrice: 500,
+    minPrice: 10000,
+    maxPrice: 50000,
     sort: "price_asc",
     page: 4,
     limit: 10,
@@ -122,14 +122,19 @@ test("browse service returns zero total pages for no matches", async () => {
 test("browse service rejects a reversed inclusive price range", async () => {
   await assert.rejects(
     browseBooks({
-      minPrice: 300,
-      maxPrice: 100,
+      minPrice: 30000,
+      maxPrice: 10000,
       page: 1,
       limit: 10,
       sort: "newest",
     }),
     (error) => error.statusCode === 400 && error.code === "VALIDATION_ERROR",
   );
+});
+
+test("browse validation rejects decimal price bounds", () => {
+  assert.ok(browseBooksQuerySchema.validate({ minPrice: 19.99 }).error);
+  assert.ok(browseBooksQuerySchema.validate({ maxPrice: 0.5 }).error);
 });
 
 test("get book queries only active books", async () => {

@@ -17,7 +17,7 @@ const book = (overrides = {}) => ({
   title: "Clean Code",
   author: "Robert Martin",
   description: "Software craftsmanship",
-  price: 100,
+  price: 10000,
   category: "programming",
   stock: 3,
   isDeleted: false,
@@ -54,14 +54,14 @@ test("GET cart reflects current price, stock, and both totals", async () => {
     const result = await getCart(userId);
 
     assert.equal(result.items[0].quantity, 5);
-    assert.equal(result.items[0].currentPrice, 100);
+    assert.equal(result.items[0].currentPrice, 10000);
     assert.equal(result.items[0].currentStock, 3);
     assert.equal(result.items[0].availableQuantity, 3);
     assert.equal(result.items[0].availability, "Insufficient Stock");
-    assert.equal(result.items[0].requestedSubtotal, 500);
-    assert.equal(result.items[0].availableSubtotal, 300);
-    assert.equal(result.requestedTotal, 500);
-    assert.equal(result.availableItemsTotal, 300);
+    assert.equal(result.items[0].requestedSubtotal, 50000);
+    assert.equal(result.items[0].availableSubtotal, 30000);
+    assert.equal(result.requestedTotal, 50000);
+    assert.equal(result.availableItemsTotal, 30000);
   } finally {
     findOne.mock.restore();
     find.mock.restore();
@@ -71,7 +71,7 @@ test("GET cart reflects current price, stock, and both totals", async () => {
 test("GET cart displays soft-deleted items as unavailable", async () => {
   const findOne = mock.method(Cart, "findOne", async () => cart(2));
   const find = mock.method(Book, "find", async () => [
-    book({ isDeleted: true, price: 100 }),
+    book({ isDeleted: true, price: 10000 }),
   ]);
 
   try {
@@ -80,8 +80,27 @@ test("GET cart displays soft-deleted items as unavailable", async () => {
     assert.equal(result.items[0].availability, "Unavailable");
     assert.equal(result.items[0].availableQuantity, 0);
     assert.equal(result.items[0].availableSubtotal, 0);
-    assert.equal(result.requestedTotal, 200);
+    assert.equal(result.requestedTotal, 20000);
     assert.equal(result.availableItemsTotal, 0);
+  } finally {
+    findOne.mock.restore();
+    find.mock.restore();
+  }
+});
+
+test("GET cart calculates subtotals exactly in integer cents", async () => {
+  const findOne = mock.method(Cart, "findOne", async () => cart(3));
+  const find = mock.method(Book, "find", async () => [
+    book({ price: 10, stock: 3 }),
+  ]);
+
+  try {
+    const result = await getCart(userId);
+
+    assert.equal(result.items[0].requestedSubtotal, 30);
+    assert.equal(result.items[0].availableSubtotal, 30);
+    assert.equal(result.requestedTotal, 30);
+    assert.equal(result.availableItemsTotal, 30);
   } finally {
     findOne.mock.restore();
     find.mock.restore();

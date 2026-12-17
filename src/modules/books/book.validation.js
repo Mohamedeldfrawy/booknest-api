@@ -5,7 +5,10 @@ import BOOK_CATEGORIES from "./book.constants.js";
 const nameField = Joi.string().trim().min(1).required();
 const optionalNameField = Joi.string().trim().min(1);
 const categoryField = Joi.string().trim().lowercase().valid(...BOOK_CATEGORIES);
-const priceField = Joi.number().greater(0);
+const priceField = Joi.number()
+  .integer()
+  .min(1)
+  .max(Number.MAX_SAFE_INTEGER);
 const stockField = Joi.number().integer().min(0);
 
 const createBookSchema = Joi.object({
@@ -46,8 +49,8 @@ const bookIdSchema = Joi.object({
 const browseBooksQuerySchema = Joi.object({
   search: Joi.string().trim().min(1),
   category: categoryField,
-  minPrice: Joi.number().min(0),
-  maxPrice: Joi.number().min(0),
+  minPrice: Joi.number().integer().min(0).max(Number.MAX_SAFE_INTEGER),
+  maxPrice: Joi.number().integer().min(0).max(Number.MAX_SAFE_INTEGER),
   sort: Joi.string().valid(
     "price_asc",
     "price_desc",

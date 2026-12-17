@@ -75,7 +75,7 @@ const createBook = async (overrides = {}) => {
     title: "Order Book",
     author: "Order Author",
     description: "Book for order integration tests",
-    price: 100,
+    price: 10000,
     category: "programming",
     stock: 5,
     ...overrides,
@@ -132,7 +132,7 @@ after(async () => {
 });
 
 test("checkout creates snapshots, deducts stock, and clears the cart", async () => {
-  const book = await createBook({ price: 125, stock: 4 });
+  const book = await createBook({ price: 12500, stock: 4 });
   await createCart(book._id, 2);
 
   const checkout = await request("/api/orders", {
@@ -145,21 +145,21 @@ test("checkout creates snapshots, deducts stock, and clears the cart", async () 
 
   assert.equal(checkout.response.status, 201);
   assert.equal(checkout.body.data.order.status, "pending");
-  assert.equal(checkout.body.data.order.items[0].price, 125);
-  assert.equal(checkout.body.data.order.items[0].subtotal, 250);
-  assert.equal(checkout.body.data.order.totalPrice, 250);
+  assert.equal(checkout.body.data.order.items[0].price, 12500);
+  assert.equal(checkout.body.data.order.items[0].subtotal, 25000);
+  assert.equal(checkout.body.data.order.totalPrice, 25000);
   assert.equal(storedBook.stock, 2);
   assert.ok(order);
   assert.equal(storedCart, null);
 
-  await Book.updateOne({ _id: book._id }, { $set: { price: 200 } });
+  await Book.updateOne({ _id: book._id }, { $set: { price: 20000 } });
   const details = await request(`/api/orders/${order._id}`, {
     headers: bearer(customerToken),
   });
 
   assert.equal(details.response.status, 200);
-  assert.equal(details.body.data.order.items[0].price, 125);
-  assert.equal(details.body.data.order.totalPrice, 250);
+  assert.equal(details.body.data.order.items[0].price, 12500);
+  assert.equal(details.body.data.order.totalPrice, 25000);
 });
 
 test("insufficient stock rejects checkout without changing stock, order, or cart", async () => {

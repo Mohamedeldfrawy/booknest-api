@@ -68,7 +68,7 @@ const createBook = async (overrides = {}) => {
     title: "Cart Book",
     author: "Cart Author",
     description: "Book for cart integration tests",
-    price: 80,
+    price: 8000,
     category: "programming",
     stock: 4,
     ...overrides,
@@ -131,10 +131,10 @@ test("cart persists added items and renders current price and availability", asy
   assert.equal(empty.response.status, 200);
   assert.deepEqual(empty.body.data.items, []);
   assert.equal(added.response.status, 200);
-  assert.equal(added.body.data.items[0].currentPrice, 80);
+  assert.equal(added.body.data.items[0].currentPrice, 8000);
   assert.equal(added.body.data.items[0].currentStock, 4);
   assert.equal(added.body.data.items[0].availability, "In Stock");
-  assert.equal(added.body.data.items[0].requestedSubtotal, 160);
+  assert.equal(added.body.data.items[0].requestedSubtotal, 16000);
   assert.ok(storedCart);
   assert.equal(storedCart.items[0].quantity, 2);
 });

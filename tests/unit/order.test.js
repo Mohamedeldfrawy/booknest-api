@@ -45,7 +45,7 @@ const createBook = (id, overrides = {}) => ({
   _id: id,
   title: id === firstBookId ? "Clean Code" : "Domain-Driven Design",
   author: id === firstBookId ? "Robert Martin" : "Eric Evans",
-  price: id === firstBookId ? 100 : 150,
+  price: id === firstBookId ? 10000 : 15000,
   stock: 5,
   isDeleted: false,
   ...overrides,
@@ -71,6 +71,29 @@ test("Order schema preserves snapshots and restricts statuses", () => {
   assert.equal(Order.schema.path("stockRestoredAt").options.select, false);
 });
 
+test("order model rejects monetary values outside safe integer cents", async () => {
+  const unsafeAmount = Number.MAX_SAFE_INTEGER + 1;
+
+  await assert.rejects(
+    new Order({
+      userId,
+      items: [{
+        bookId: firstBookId,
+        title: "Clean Code",
+        author: "Robert Martin",
+        price: unsafeAmount,
+        quantity: 1,
+        subtotal: unsafeAmount,
+      }],
+      totalPrice: unsafeAmount,
+    }).validate(),
+    (error) =>
+      Boolean(error.errors["items.0.price"]) &&
+      Boolean(error.errors["items.0.subtotal"]) &&
+      Boolean(error.errors.totalPrice),
+  );
+});
+
 test("checkout creates snapshots, deducts stock, and clears the cart transactionally", async () => {
   const transaction = createSession();
   const startSession = mock.method(
@@ -83,8 +106,8 @@ test("checkout creates snapshots, deducts stock, and clears the cart transaction
   }));
   const find = mock.method(Book, "find", () => ({
     session: async () => [
-      createBook(firstBookId, { price: 100 }),
-      createBook(secondBookId, { price: 150 }),
+      createBook(firstBookId, { price: 10000 }),
+      createBook(secondBookId, { price: 15000 }),
     ],
   }));
   const findOneAndUpdate = mock.method(
@@ -104,7 +127,7 @@ test("checkout creates snapshots, deducts stock, and clears the cart transaction
     const savedOrder = save.mock.calls[0].this;
 
     assert.equal(order.status, "pending");
-    assert.equal(savedOrder.totalPrice, 350);
+    assert.equal(savedOrder.totalPrice, 35000);
     assert.deepEqual(
       savedOrder.items.map((item) => ({
         title: item.title,
@@ -117,16 +140,16 @@ test("checkout creates snapshots, deducts stock, and clears the cart transaction
         {
           title: "Clean Code",
           author: "Robert Martin",
-          price: 100,
+          price: 10000,
           quantity: 2,
-          subtotal: 200,
+          subtotal: 20000,
         },
         {
           title: "Domain-Driven Design",
           author: "Eric Evans",
-          price: 150,
+          price: 15000,
           quantity: 1,
-          subtotal: 150,
+          subtotal: 15000,
         },
       ],
     );
@@ -170,6 +193,50 @@ test("checkout rejects an empty cart without mutating books or orders", async ()
   } finally {
     startSession.mock.restore();
     findOne.mock.restore();
+    findOneAndUpdate.mock.restore();
+    save.mock.restore();
+    deleteOne.mock.restore();
+  }
+});
+
+test("checkout calculates order amounts exactly in integer cents", async () => {
+  const transaction = createSession();
+  const startSession = mock.method(
+    mongoose,
+    "startSession",
+    async () => transaction.session,
+  );
+  const findOne = mock.method(Cart, "findOne", () => ({
+    session: async () => ({
+      userId,
+      items: [{ bookId: firstBookId, quantity: 3 }],
+    }),
+  }));
+  const find = mock.method(Book, "find", () => ({
+    session: async () => [createBook(firstBookId, { price: 10 })],
+  }));
+  const findOneAndUpdate = mock.method(
+    Book,
+    "findOneAndUpdate",
+    async () => createBook(firstBookId, { price: 10 }),
+  );
+  const save = mock.method(Order.prototype, "save", async function saveOrder() {
+    return this;
+  });
+  const deleteOne = mock.method(Cart, "deleteOne", () => ({
+    session: async () => ({ deletedCount: 1 }),
+  }));
+
+  try {
+    const order = await checkout(userId);
+
+    assert.equal(order.items[0].price, 10);
+    assert.equal(order.items[0].subtotal, 30);
+    assert.equal(order.totalPrice, 30);
+  } finally {
+    startSession.mock.restore();
+    findOne.mock.restore();
+    find.mock.restore();
     findOneAndUpdate.mock.restore();
     save.mock.restore();
     deleteOne.mock.restore();
@@ -265,20 +332,20 @@ test("public order mapping returns preserved snapshots and hides restoration int
         bookId: firstBookId,
         title: "Clean Code",
         author: "Robert Martin",
-        price: 80,
+        price: 8000,
         quantity: 2,
-        subtotal: 160,
+        subtotal: 16000,
       },
     ],
-    totalPrice: 160,
+    totalPrice: 16000,
     status: "pending",
     stockRestoredAt: null,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
   });
 
-  assert.equal(publicOrder.items[0].price, 80);
-  assert.equal(publicOrder.totalPrice, 160);
+  assert.equal(publicOrder.items[0].price, 8000);
+  assert.equal(publicOrder.totalPrice, 16000);
   assert.equal("stockRestoredAt" in publicOrder, false);
 });
 
