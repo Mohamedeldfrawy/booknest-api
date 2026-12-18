@@ -22,17 +22,20 @@ const bookInput = {
   stock: 5,
 };
 
-test("book schema uses the shared categories and duplicate index", () => {
+test("book schema uses shared categories without a title-author unique index", () => {
   assert.deepEqual(
     Book.schema.path("category").enumValues,
     createBookSchema.describe().keys.category.allow,
   );
-  assert.deepEqual(Book.schema.indexes(), [
-    [
-      { normalizedTitle: 1, normalizedAuthor: 1 },
-      { unique: true },
-    ],
-  ]);
+  assert.equal(
+    Book.schema.indexes().some(
+      ([fields, options]) =>
+        options.unique &&
+        fields.normalizedTitle === 1 &&
+        fields.normalizedAuthor === 1,
+    ),
+    false,
+  );
 });
 
 test("book model rejects prices outside safe integer cents", async () => {
@@ -72,45 +75,19 @@ test("book validation rejects empty updates, protected fields, and invalid IDs",
   assert.equal(bookIdSchema.validate({ id: "invalid-id" }).error.message, "Invalid book ID");
 });
 
-test("book creation stores normalized duplicate keys", async () => {
-  const findOne = mock.method(Book, "findOne", async () => null);
+test("book creation passes book data directly to the repository", async () => {
   const create = mock.method(Book, "create", async (data) => ({
     ...data,
     _id: "507f1f77bcf86cd799439011",
   }));
 
   try {
-    const result = await createBook({
-      ...bookInput,
-      title: " Clean Code ",
-      author: " ROBERT MARTIN ",
-    });
+    const result = await createBook(bookInput);
 
-    assert.equal(result.normalizedTitle, "clean code");
-    assert.equal(result.normalizedAuthor, "robert martin");
+    assert.deepEqual(create.mock.calls[0].arguments[0], bookInput);
+    assert.equal(result.title, bookInput.title);
     assert.equal(create.mock.calls.length, 1);
   } finally {
-    findOne.mock.restore();
-    create.mock.restore();
-  }
-});
-
-test("book creation rejects a duplicate including a soft-deleted book", async () => {
-  const findOne = mock.method(Book, "findOne", async () => ({
-    _id: "507f1f77bcf86cd799439011",
-    isDeleted: true,
-  }));
-  const create = mock.method(Book, "create");
-
-  try {
-    await assert.rejects(
-      createBook(bookInput),
-      (error) =>
-        error.statusCode === 409 && error.code === "BOOK_ALREADY_EXISTS",
-    );
-    assert.equal(create.mock.calls.length, 0);
-  } finally {
-    findOne.mock.restore();
     create.mock.restore();
   }
 });
@@ -120,16 +97,14 @@ test("book update checks conflicts and updates only the active book", async () =
     _id: "507f1f77bcf86cd799439011",
     title: bookInput.title,
     author: bookInput.author,
-    normalizedTitle: "clean code",
-    normalizedAuthor: "robert martin",
     isDeleted: false,
   };
-  const findOne = mock.method(Book, "findOne", (query) => {
-    if (query._id && query.isDeleted === false) {
-      return { select: async () => currentBook };
-    }
-
-    return Promise.resolve(null);
+  const findOne = mock.method(Book, "findOne", async (query) => {
+    assert.deepEqual(query, {
+      _id: currentBook._id,
+      isDeleted: false,
+    });
+    return currentBook;
   });
   const findOneAndUpdate = mock.method(Book, "findOneAndUpdate", async (query, update) => ({
     ...currentBook,
@@ -140,7 +115,6 @@ test("book update checks conflicts and updates only the active book", async () =
     const result = await updateBook(currentBook._id, { price: 3500 });
 
     assert.equal(result.price, 3500);
-    assert.equal(result.normalizedTitle, "clean code");
     assert.equal(findOneAndUpdate.mock.calls.length, 1);
   } finally {
     findOne.mock.restore();
@@ -166,17 +140,15 @@ test("book deletion soft-deletes without removing the document", async () => {
   }
 });
 
-test("public book mapping excludes internal normalized duplicate keys", () => {
+test("public book mapping returns book details", () => {
   const publicBook = toPublicBook({
     ...bookInput,
     _id: "507f1f77bcf86cd799439011",
-    normalizedTitle: "clean code",
-    normalizedAuthor: "robert martin",
     isDeleted: false,
     deletedAt: null,
   });
 
   assert.equal(publicBook.id, "507f1f77bcf86cd799439011");
-  assert.equal("normalizedTitle" in publicBook, false);
-  assert.equal("normalizedAuthor" in publicBook, false);
+  assert.equal(publicBook.title, bookInput.title);
+  assert.equal(publicBook.price, bookInput.price);
 });

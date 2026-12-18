@@ -79,11 +79,7 @@ const createPendingOrder = async (userId, token, suffix) => {
     category: "business",
     stock: 2,
   };
-  const book = await Book.create({
-    ...bookData,
-    normalizedTitle: bookData.title.toLowerCase(),
-    normalizedAuthor: bookData.author.toLowerCase(),
-  });
+  const book = await Book.create(bookData);
   await Cart.create({
     userId,
     items: [{ bookId: book._id, quantity: 1 }],

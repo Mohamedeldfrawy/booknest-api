@@ -81,11 +81,7 @@ const createBook = async (overrides = {}) => {
     ...overrides,
   };
 
-  return Book.create({
-    ...data,
-    normalizedTitle: data.title.trim().toLowerCase(),
-    normalizedAuthor: data.author.trim().toLowerCase(),
-  });
+  return Book.create(data);
 };
 
 const createCart = (bookId, quantity) =>

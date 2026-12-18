@@ -245,16 +245,6 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          description: A book with the same normalized title and author already exists.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                status: error
-                code: BOOK_ALREADY_EXISTS
-                message: A book with this title and author already exists
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/books/{id}:
@@ -327,16 +317,6 @@ paths:
                 status: error
                 code: BOOK_NOT_FOUND
                 message: Book not found
-        '409':
-          description: The updated title and author conflict with another book.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                status: error
-                code: BOOK_ALREADY_EXISTS
-                message: A book with this title and author already exists
         '500':
           $ref: '#/components/responses/InternalServerError'
     delete:

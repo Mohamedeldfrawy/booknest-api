@@ -73,13 +73,7 @@ const createBook = async (overrides = {}) => {
     stock: 4,
     ...overrides,
   };
-  const normalized = {
-    ...data,
-    normalizedTitle: data.title.trim().toLowerCase(),
-    normalizedAuthor: data.author.trim().toLowerCase(),
-  };
-
-  return Book.create(normalized);
+  return Book.create(data);
 };
 
 before(async () => {
