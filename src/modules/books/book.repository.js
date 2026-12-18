@@ -45,24 +45,8 @@ const getSort = (sort = "newest") => {
   return sortOptions[sort];
 };
 
-const findByNormalizedTitleAndAuthor = (normalizedTitle, normalizedAuthor) =>
-  Book.findOne({ normalizedTitle, normalizedAuthor });
-
 const findActiveById = (id) =>
-  Book.findOne({ _id: id, isDeleted: false }).select(
-    "+normalizedTitle +normalizedAuthor",
-  );
-
-const findByNormalizedTitleAndAuthorExcludingId = (
-  normalizedTitle,
-  normalizedAuthor,
-  id,
-) =>
-  Book.findOne({
-    normalizedTitle,
-    normalizedAuthor,
-    _id: { $ne: id },
-  });
+  Book.findOne({ _id: id, isDeleted: false });
 
 const create = (bookData) => Book.create(bookData);
 
@@ -127,8 +111,6 @@ export {
   findActiveByIdForBrowse,
   findActiveByIdsForCheckout,
   findByIdsForCart,
-  findByNormalizedTitleAndAuthor,
-  findByNormalizedTitleAndAuthorExcludingId,
   findBrowsePage,
   decrementStockIfAvailable,
   restoreStock,

@@ -44,16 +44,6 @@ const bookSchema = new mongoose.Schema(
         message: "Stock must be a non-negative integer",
       },
     },
-    normalizedTitle: {
-      type: String,
-      required: true,
-      select: false,
-    },
-    normalizedAuthor: {
-      type: String,
-      required: true,
-      select: false,
-    },
     isDeleted: {
       type: Boolean,
       default: false,
@@ -67,11 +57,6 @@ const bookSchema = new mongoose.Schema(
   {
     timestamps: true,
   },
-);
-
-bookSchema.index(
-  { normalizedTitle: 1, normalizedAuthor: 1 },
-  { unique: true },
 );
 
 const Book = mongoose.model("Book", bookSchema);

@@ -173,15 +173,12 @@ test("public browse mapping includes availability and excludes internal fields",
   const publicBook = toPublicBrowseBook(
     createBook({
       stock: 2,
-      normalizedTitle: "clean code",
-      normalizedAuthor: "robert martin",
       deletedAt: null,
     }),
   );
 
   assert.equal(publicBook.availability, "In Stock");
   assert.equal("isDeleted" in publicBook, false);
-  assert.equal("normalizedTitle" in publicBook, false);
   assert.equal("updatedAt" in publicBook, false);
 });
 

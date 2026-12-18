@@ -133,7 +133,7 @@ test("admin can create and update a book", async () => {
   assert.equal(updated.body.data.book.stock, 8);
 });
 
-test("customers cannot manage books and duplicate books are rejected", async () => {
+test("customers cannot manage books and duplicate titles and authors are allowed", async () => {
   const forbidden = await jsonRequest("/api/books", firstBook, {
     method: "POST",
     headers: bearer(customerToken),
@@ -153,7 +153,28 @@ test("customers cannot manage books and duplicate books are rejected", async () 
 
   assert.equal(forbidden.response.status, 403);
   assert.equal(created.response.status, 201);
-  assert.equal(duplicate.response.status, 409);
+  assert.equal(duplicate.response.status, 201);
+});
+
+test("a soft-deleted book can be added again with the same title and author", async () => {
+  const created = await jsonRequest("/api/books", firstBook, {
+    method: "POST",
+    headers: bearer(adminToken),
+  });
+  const originalId = created.body.data.book.id;
+  const deleted = await request(`/api/books/${originalId}`, {
+    method: "DELETE",
+    headers: bearer(adminToken),
+  });
+  const recreated = await jsonRequest("/api/books", firstBook, {
+    method: "POST",
+    headers: bearer(adminToken),
+  });
+
+  assert.equal(created.response.status, 201);
+  assert.equal(deleted.response.status, 200);
+  assert.equal(recreated.response.status, 201);
+  assert.notEqual(recreated.body.data.book.id, originalId);
 });
 
 test("public browsing supports search, filtering, sorting, and pagination", async () => {
