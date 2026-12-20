@@ -71,7 +71,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/RegisterResponse'
         '400':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/JsonRequestBadRequest'
         '409':
           description: A user with this email already exists.
           content:
@@ -107,7 +107,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LoginResponse'
         '400':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/JsonRequestBadRequest'
         '401':
           description: Credentials are invalid.
           content:
@@ -172,7 +172,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserProfileResponse'
         '400':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/JsonRequestBadRequest'
         '401':
           $ref: '#/components/responses/AuthenticationRequired'
         '404':
@@ -229,7 +229,7 @@ paths:
               title: Clean Code
               author: Robert C. Martin
               description: A handbook of agile software craftsmanship.
-              price: 39.99
+              price: 3999
               category: programming
               stock: 12
       responses:
@@ -240,7 +240,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminBookResponse'
         '400':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/JsonRequestBadRequest'
         '401':
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
@@ -292,7 +292,7 @@ paths:
             schema:
               $ref: '#/components/schemas/UpdateBookRequest'
             example:
-              price: 42.99
+              price: 4299
               stock: 20
       responses:
         '200':
@@ -302,7 +302,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminBookResponse'
         '400':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/JsonRequestBadRequest'
         '401':
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
@@ -398,7 +398,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CartResponse'
         '400':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/JsonRequestBadRequest'
         '401':
           $ref: '#/components/responses/AuthenticationRequired'
         '404':
@@ -455,7 +455,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CartResponse'
         '400':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/JsonRequestBadRequest'
         '401':
           $ref: '#/components/responses/AuthenticationRequired'
         '404':
@@ -610,7 +610,7 @@ paths:
     patch:
       tags: [Orders]
       summary: Update an order's status
-      description: Requires a valid bearer token and the admin role. Customers are forbidden from updating order status.
+      description: Requires a valid bearer token and the admin role. Status must be shipped or cancelled. Cancelling restores stock for the books in the order.
       operationId: updateOrderStatus
       security:
         - bearerAuth: []
@@ -630,7 +630,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/OrderResponse'
         '400':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/JsonRequestBadRequest'
         '401':
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
@@ -710,7 +710,7 @@ paths:
                       paymentStatus: failed
                       orderStatus: pending
         '400':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/JsonRequestBadRequest'
         '401':
           $ref: '#/components/responses/AuthenticationRequired'
         '404':
@@ -786,18 +786,22 @@ components:
       name: minPrice
       in: query
       required: false
+      description: Minimum book price in integer cents.
       schema:
-        type: number
+        type: integer
         minimum: 0
-        example: 10
+        maximum: 9007199254740991
+        example: 1000
     MaxPrice:
       name: maxPrice
       in: query
       required: false
+      description: Maximum book price in integer cents.
       schema:
-        type: number
+        type: integer
         minimum: 0
-        example: 50
+        maximum: 9007199254740991
+        example: 5000
     BookSort:
       name: sort
       in: query
@@ -835,6 +839,23 @@ components:
             status: error
             code: VALIDATION_ERROR
             message: '"email" must be a valid email'
+    JsonRequestBadRequest:
+      description: Request body contains invalid JSON or fails request validation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            validationError:
+              value:
+                status: error
+                code: VALIDATION_ERROR
+                message: '"email" must be a valid email'
+            invalidJsonPayload:
+              value:
+                status: error
+                code: INVALID_JSON_PAYLOAD
+                message: Invalid JSON payload
     AuthenticationRequired:
       description: Authentication is missing or invalid.
       content:
@@ -1064,9 +1085,10 @@ components:
           type: string
           minLength: 1
         price:
-          type: number
-          minimum: 0
-          exclusiveMinimum: true
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: Safe integer amount in cents.
         category:
           $ref: '#/components/schemas/BookCategory'
         stock:
@@ -1087,9 +1109,10 @@ components:
           type: string
           minLength: 1
         price:
-          type: number
-          minimum: 0
-          exclusiveMinimum: true
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: Safe integer amount in cents.
         category:
           $ref: '#/components/schemas/BookCategory'
         stock:
@@ -1108,7 +1131,10 @@ components:
         description:
           type: string
         price:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: Safe integer amount in cents.
         category:
           $ref: '#/components/schemas/BookCategory'
         stock:
@@ -1204,7 +1230,10 @@ components:
         description:
           type: string
         price:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: Safe integer amount in cents.
         category:
           $ref: '#/components/schemas/BookCategory'
     CartItem:
@@ -1227,8 +1256,10 @@ components:
           type: integer
           minimum: 1
         currentPrice:
-          type: number
+          type: integer
           minimum: 0
+          maximum: 9007199254740991
+          description: Current unit price in integer cents, or zero when the book is missing.
         currentStock:
           type: integer
           minimum: 0
@@ -1239,11 +1270,13 @@ components:
           type: string
           enum: [In Stock, Insufficient Stock, Out of Stock, Unavailable]
         requestedSubtotal:
-          type: number
+          type: integer
           minimum: 0
+          description: Requested item subtotal in integer cents.
         availableSubtotal:
-          type: number
+          type: integer
           minimum: 0
+          description: Available-quantity item subtotal in integer cents.
     Cart:
       type: object
       required: [items, requestedTotal, availableItemsTotal]
@@ -1253,11 +1286,13 @@ components:
           items:
             $ref: '#/components/schemas/CartItem'
         requestedTotal:
-          type: number
+          type: integer
           minimum: 0
+          description: Requested cart total in integer cents.
         availableItemsTotal:
-          type: number
+          type: integer
           minimum: 0
+          description: Total for available quantities in integer cents.
     CartResponse:
       type: object
       required: [status, data]
@@ -1296,14 +1331,18 @@ components:
         author:
           type: string
         price:
-          type: number
+          type: integer
           minimum: 0
+          maximum: 9007199254740991
+          description: Safe integer unit price in cents.
         quantity:
           type: integer
           minimum: 1
         subtotal:
-          type: number
+          type: integer
           minimum: 0
+          maximum: 9007199254740991
+          description: Safe integer item subtotal in cents.
     Order:
       type: object
       required: [id, items, totalPrice, status, createdAt, updatedAt]
@@ -1316,8 +1355,10 @@ components:
           items:
             $ref: '#/components/schemas/OrderItem'
         totalPrice:
-          type: number
+          type: integer
           minimum: 0
+          maximum: 9007199254740991
+          description: Safe integer order total in cents.
         status:
           type: string
           enum: [pending, paid, shipped, cancelled]
